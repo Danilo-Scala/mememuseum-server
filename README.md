@@ -1,6 +1,6 @@
 # Meme Museum — Server
 
-API REST di **Meme Museum**, una community per condividere meme, sviluppata in Node.js con Express 5. Gestisce utenti, meme con immagini, tag, commenti e voti, e serve la Single Page Application del progetto.
+REST API of **Meme Museum**, a community for sharing memes, written in Node.js with Express 5. It manages users, memes with images, tags, comments and votes, and serves the project's single-page application.
 
 ![Node.js](https://img.shields.io/badge/Node.js-5FA04E?logo=nodedotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express%205-000000?logo=express&logoColor=white)
@@ -8,74 +8,74 @@ API REST di **Meme Museum**, una community per condividere meme, sviluppata in N
 ![Prisma](https://img.shields.io/badge/Prisma%20ORM-2D3748?logo=prisma&logoColor=white)
 ![JWT](https://img.shields.io/badge/JWT-000000?logo=jsonwebtokens&logoColor=white)
 
-> Progetto universitario sviluppato per il corso di Tecnologie Web all'Università degli Studi di Napoli Federico II.
+> University project for the Web Technologies course at the University of Naples Federico II.
 > Client: [mememuseum-client](https://github.com/Danilo-Scala/mememuseum-client)
 
 ---
 
-## Panoramica
+## Overview
 
-Chiunque può sfogliare la bacheca; per pubblicare e interagire serve un account. Il server distingue due livelli di accesso:
+Anyone can browse the board; posting and interacting need an account. The server has two levels of access:
 
-| Utente | Cosa può fare |
+| User | What they can do |
 |---|---|
-| **Visitatore** | Sfoglia i meme, li filtra per tag, li ordina per data o per voti, vede il meme del giorno, legge commenti e voti |
-| **Utente registrato** | Carica meme con immagine, titolo, descrizione e tag, commenta, vota con upvote o downvote, modifica username, password e immagine del profilo, elimina i propri meme o l'intero account |
+| **Visitor** | Browses the memes, filters them by tag, sorts them by date or by votes, sees the meme of the day, reads comments and votes |
+| **Registered user** | Uploads memes with an image, title, description and tags, comments, votes up or down, changes username, password and profile picture, deletes their own memes or the whole account |
 
-## Architettura
+## Architecture
 
 ```mermaid
 flowchart LR
-    Client["Client<br/>React 19 · Vite"] -->|REST / JSON con JWT<br/>immagini su /uploads| API["Server<br/>Node.js · Express 5"]
+    Client["Client<br/>React 19 · Vite"] -->|REST / JSON with JWT<br/>images on /uploads| API["Server<br/>Node.js · Express 5"]
     API -->|Prisma ORM| DB[("PostgreSQL")]
-    API -->|Multer| FS[("Cartella uploads/<br/>immagini")]
+    API -->|Multer| FS[("uploads/ folder<br/>images")]
 ```
 
-Ogni richiesta segue lo stesso percorso: **route** (un router per risorsa, montati sotto `/api`) → **middleware** (verifica del JWT, upload con Multer) → **controller** (validazione, logica e query con Prisma) → **PostgreSQL**.
+Every request follows the same path: **route** (one router per resource, mounted under `/api`) → **middleware** (JWT check, upload with Multer) → **controller** (validation, logic and Prisma queries) → **PostgreSQL**.
 
-## Scelte tecniche principali
+## Main technical choices
 
-- **Autenticazione stateless con JWT.** Login e registrazione restituiscono un token firmato che contiene id e username dell'utente e scade dopo 24 ore. Un middleware lo verifica e rende disponibile l'utente ai controller: le letture sono pubbliche, le scritture richiedono il token.
-- **Password con bcrypt.** Le password sono salvate come hash con salt. Il server ne verifica anche la robustezza (almeno 8 caratteri, una maiuscola, un numero e un carattere speciale), sia in registrazione sia nella modifica del profilo.
-- **Upload delle immagini con Multer.** Ogni file viene salvato su disco con un nome univoco, accettato solo se è JPEG, PNG, GIF o WEBP e sotto i 5 MB. Le immagini sono poi servite da Express come file statici su `/uploads`.
-- **Prisma ORM con migrazioni versionate.** Lo schema del database è definito in `schema.prisma` e le modifiche sono tracciate con Prisma Migrate. Il client Prisma usa il driver adapter per PostgreSQL su un pool di connessioni `pg`.
-- **Un voto per utente, garantito dal database.** Il vincolo di unicità su utente e meme impedisce i voti doppi. La stessa chiamata aggiunge il voto, lo cambia se il valore è opposto o lo rimuove se è uguale a quello già espresso.
-- **Paginazione e filtri.** Le liste di meme sono paginate (10 per pagina) e restituiscono i metadati per la navigazione (`currentPage`, `totalPages`, `totalItems`). Il filtro per tag non distingue maiuscole e minuscole, e i nuovi tag vengono normalizzati in minuscolo per evitare duplicati.
-- **Meme del giorno senza stato.** Il meme viene scelto in base al giorno dell'anno: tutti gli utenti vedono lo stesso meme per l'intera giornata, senza salvare nulla nel database.
-- **Controllo della proprietà.** Un utente può eliminare solo i propri meme; in caso contrario il server risponde `403`.
+- **Stateless authentication with JWT.** Login and sign-up return a signed token that holds the user's id and username and expires after 24 hours. A middleware checks it and passes the user to the controllers: reads are public, writes need the token.
+- **Passwords with bcrypt.** Passwords are stored as salted hashes. The server also checks their strength (at least 8 characters, one capital letter, one digit and one special character), both at sign-up and when the profile is changed.
+- **Image upload with Multer.** Each file is saved on disk with a unique name, and accepted only if it is a JPEG, PNG, GIF or WEBP under 5 MB. Express then serves the images as static files on `/uploads`.
+- **Prisma ORM with versioned migrations.** The database schema is defined in `schema.prisma` and its changes are tracked with Prisma Migrate. The Prisma client uses the PostgreSQL driver adapter over a `pg` connection pool.
+- **One vote per user, enforced by the database.** A uniqueness constraint on user and meme prevents double votes. The same call adds the vote, changes it if the value is the opposite, or removes it if it is the same as the vote already cast.
+- **Pagination and filters.** Meme lists are paginated (10 per page) and return the metadata for navigation (`currentPage`, `totalPages`, `totalItems`). The tag filter ignores case, and new tags are stored in lower case to avoid duplicates.
+- **Stateless meme of the day.** The meme is chosen from the day of the year: every user sees the same meme for the whole day, and nothing is stored in the database.
+- **Ownership check.** Users can delete only their own memes; otherwise the server answers `403`.
 
-## Modello dei dati
+## Data model
 
 ```mermaid
 erDiagram
-    USER ||--o{ MEME : pubblica
-    USER ||--o{ COMMENT : scrive
-    USER ||--o{ VOTE : esprime
-    MEME ||--o{ COMMENT : riceve
-    MEME ||--o{ VOTE : riceve
-    MEME }o--o{ TAG : etichettato
+    USER ||--o{ MEME : posts
+    USER ||--o{ COMMENT : writes
+    USER ||--o{ VOTE : casts
+    MEME ||--o{ COMMENT : receives
+    MEME ||--o{ VOTE : receives
+    MEME }o--o{ TAG : tagged
 ```
 
-## API principali
+## Main API
 
-Tutti gli endpoint sono sotto il prefisso `/api`.
+Every endpoint is under the `/api` prefix.
 
-| Area | Pubblici | Con autenticazione |
+| Area | Public | With authentication |
 |---|---|---|
-| Autenticazione | `POST /auth/register` · `POST /auth/login` | |
-| Meme | `GET /memes` (paginata con `?page=`, filtro `?tag=`) · `GET /memes/search` (come sopra, più `?sortBy=` `date_desc`, `date_asc`, `most_upvoted`, `most_downvoted`) · `GET /memes/daily` · `GET /memes/{id}` | `POST /memes` (multipart, con immagine) · `DELETE /memes/{id}` |
-| Tag | `GET /tags` (`?search=` per l'autocompletamento) | `POST /tags` |
-| Commenti | `GET /comments/{memeId}` | `POST /comments/{memeId}` |
-| Voti | `GET /votes/{memeId}` | `POST /votes/{memeId}` (`value`: `1` o `-1`) |
-| Profilo | | `GET /users/profile` · `PUT /users/update-profile` (multipart, immagine facoltativa) · `DELETE /users/delete-account` |
+| Authentication | `POST /auth/register` · `POST /auth/login` | |
+| Memes | `GET /memes` (paginated with `?page=`, filter `?tag=`) · `GET /memes/search` (as above, plus `?sortBy=` `date_desc`, `date_asc`, `most_upvoted`, `most_downvoted`) · `GET /memes/daily` · `GET /memes/{id}` | `POST /memes` (multipart, with an image) · `DELETE /memes/{id}` |
+| Tags | `GET /tags` (`?search=` for autocompletion) | `POST /tags` |
+| Comments | `GET /comments/{memeId}` | `POST /comments/{memeId}` |
+| Votes | `GET /votes/{memeId}` | `POST /votes/{memeId}` (`value`: `1` or `-1`) |
+| Profile | | `GET /users/profile` · `PUT /users/update-profile` (multipart, optional image) · `DELETE /users/delete-account` |
 
-Gli endpoint con autenticazione richiedono l'header `Authorization: Bearer <token>`. Le immagini caricate sono disponibili su `GET /uploads/{nomefile}`.
+Endpoints with authentication need the header `Authorization: Bearer <token>`. Uploaded images are available at `GET /uploads/{filename}`.
 
-## Avvio in locale
+## Running it locally
 
-**Prerequisiti:** Node.js 20.19 o superiore, Docker (per PostgreSQL).
+**Requirements:** Node.js 20.19 or later, Docker (for PostgreSQL).
 
-1. Clona il repository e installa le dipendenze:
+1. Clone the repository and install the dependencies:
 
    ```bash
    git clone https://github.com/Danilo-Scala/mememuseum-server.git
@@ -83,67 +83,67 @@ Gli endpoint con autenticazione richiedono l'header `Authorization: Bearer <toke
    npm install
    ```
 
-2. Avvia il database:
+2. Start the database:
 
    ```bash
    docker run -d --name mememuseum-postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
    ```
 
-3. Crea il file `.env` partendo dall'esempio (nessuna credenziale è salvata nel repository):
+3. Create the `.env` file from the example (no credentials are stored in the repository):
 
    ```bash
    cp .env.example .env
    ```
 
-   | Variabile | Descrizione |
+   | Variable | Description |
    |---|---|
-   | `DATABASE_URL` | Stringa di connessione a PostgreSQL, ad esempio `postgresql://postgres:postgres@localhost:5432/postgres` |
-   | `JWT_SECRET` | Chiave usata per firmare i token. Per generarne una: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-   | `PORT` | Porta del server (facoltativa, predefinita `5000`) |
+   | `DATABASE_URL` | PostgreSQL connection string, for example `postgresql://postgres:postgres@localhost:5432/postgres` |
+   | `JWT_SECRET` | Key used to sign the tokens. To generate one: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+   | `PORT` | Server port (optional, `5000` by default) |
 
-4. Crea le tabelle e genera il client Prisma:
+4. Create the tables and generate the Prisma client:
 
    ```bash
    npx prisma migrate deploy
    npx prisma generate
    ```
 
-5. Avvia il server:
+5. Start the server:
 
    ```bash
    npm run dev
    ```
 
-Il server parte su `http://localhost:5000`. Per una verifica veloce, `GET /api/test` risponde con un messaggio di conferma. La cartella `uploads/` per le immagini viene creata automaticamente al primo avvio.
+The server starts on `http://localhost:5000`. For a quick check, `GET /api/test` answers with a confirmation message. The `uploads/` folder for the images is created automatically on the first run.
 
-Su macOS la porta 5000 può essere già occupata dal ricevitore AirPlay: in quel caso imposta un'altra porta nel file `.env`, ad esempio `PORT=3000`.
+On macOS port 5000 may already be taken by the AirPlay receiver: in that case set another port in the `.env` file, for example `PORT=3000`.
 
-## Struttura del progetto
+## Project structure
 
 ```
 mememuseum-server/
-├── index.js               avvio di Express, CORS, file statici e router /api
-├── prisma.config.ts       configurazione di Prisma (schema, migrazioni, DATABASE_URL)
+├── index.js               starts Express, CORS, static files and the /api routers
+├── prisma.config.ts       Prisma configuration (schema, migrations, DATABASE_URL)
 ├── prisma/
-│   ├── schema.prisma      modello dei dati
-│   └── migrations/        migrazioni SQL
+│   ├── schema.prisma      data model
+│   └── migrations/        SQL migrations
 └── src/
-    ├── config/prisma.js   client Prisma con adapter PostgreSQL
-    ├── routes/            un router per risorsa, aggregati in routes/index.js
-    ├── middleware/        verifica del JWT e upload con Multer
-    └── controllers/       logica degli endpoint e query Prisma
+    ├── config/prisma.js   Prisma client with the PostgreSQL adapter
+    ├── routes/            one router per resource, gathered in routes/index.js
+    ├── middleware/        JWT check and upload with Multer
+    └── controllers/       endpoint logic and Prisma queries
 ```
 
-## Limiti noti e sviluppi futuri
+## Known limits and next steps
 
-- **Test automatici.** Il server non ha ancora test; il client ha una suite end-to-end con Cypress. Il passo successivo è aggiungere test di integrazione delle API, ad esempio con Jest e Supertest.
-- **Ordinamento per voti.** Per gli ordinamenti `most_upvoted` e `most_downvoted` il server carica tutti i meme con i relativi voti, li ordina in JavaScript e poi applica la paginazione. Con pochi dati funziona; con volumi maggiori l'ordinamento andrebbe fatto nel database, con una query aggregata o un contatore dei voti sul meme.
-- **Eliminazioni a cascata.** Quando si elimina un meme o un account, voti e commenti collegati vengono cancellati dai controller con query separate, fuori da una transazione. Più robusto definire `onDelete: Cascade` nello schema o usare `prisma.$transaction`.
-- **Immagini.** Sono salvate sul disco del server, e quando si elimina un meme o si cambia immagine del profilo il vecchio file resta nella cartella `uploads/`. In produzione andrebbero spostate su uno storage dedicato.
-- **Sicurezza.** CORS accetta richieste da qualsiasi origine e non c'è un limite ai tentativi di login. Il passo successivo è restringere CORS all'indirizzo del client e aggiungere un rate limiting sulle rotte di autenticazione.
-- **Gestione errori.** Ogni controller gestisce i propri errori, ma gli errori di upload (file troppo grande o formato non supportato) non hanno un gestore dedicato e arrivano al client come errore generico. Un middleware di errore centralizzato renderebbe le risposte uniformi.
-- **Containerizzazione.** Un `docker-compose.yml` permetterebbe di avviare server e database con un solo comando.
+- **Automated tests.** The server has no tests yet; the client has an end-to-end suite with Cypress. The next step is to add integration tests of the API, for example with Jest and Supertest.
+- **Sorting by votes.** For the `most_upvoted` and `most_downvoted` orders the server loads every meme with its votes, sorts them in JavaScript and then paginates. This works with little data; with more, the sorting should happen in the database, with an aggregate query or a vote counter on the meme.
+- **Cascading deletes.** When a meme or an account is deleted, the related votes and comments are removed by the controllers with separate queries, outside a transaction. Defining `onDelete: Cascade` in the schema or using `prisma.$transaction` would be more robust.
+- **Images.** They are saved on the server's disk, and when a meme is deleted or a profile picture changes, the old file stays in the `uploads/` folder. In production they should move to dedicated storage.
+- **Security.** CORS accepts requests from any origin and there is no limit on login attempts. The next step is to restrict CORS to the client's address and add rate limiting on the authentication routes.
+- **Error handling.** Each controller handles its own errors, but upload errors (file too large or unsupported format) have no dedicated handler and reach the client as a generic error. A central error middleware would make the responses consistent.
+- **Containers.** A `docker-compose.yml` would start the server and the database with a single command.
 
 ## Team
 
-Progetto sviluppato da **Danilo Scala** ([@Danilo-Scala](https://github.com/Danilo-Scala)).
+Developed by **Danilo Scala** ([@Danilo-Scala](https://github.com/Danilo-Scala)).
